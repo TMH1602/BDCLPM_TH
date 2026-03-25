@@ -6,95 +6,105 @@ namespace ParaBankAutomation
     [TestFixture]
     public class BillPayTests : BaseTest
     {
-        private LoginPage loginPage;
         private BillPayPage billPayPage;
 
         [SetUp]
         public void SetupBillPay()
         {
-            loginPage = new LoginPage(driver);
-            loginPage.LoginAs("hoang114321", "123456");
+            AutoRegisterAndLogin();
             driver.FindElement(By.LinkText("Bill Pay")).Click();
+            System.Threading.Thread.Sleep(1000);
             billPayPage = new BillPayPage(driver);
         }
 
         [Test, Category("Smoke")]
-        public void TC_050_PayBillSuccessfully()
+        public void TC_061_PayBillSuccessfully()
         {
-            billPayPage.FillPaymentDetails("Tien Dien", "12345", "12345", "50");
+            
+            billPayPage.FillFullPaymentDetails("Tien Dien", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "50");
             billPayPage.ClickSendPayment();
             Assert.IsTrue(billPayPage.IsPaymentSuccessful(), "Lỗi: Giao dịch thanh toán hợp lệ bị từ chối.");
         }
 
-        [Test, Category("Validation")]
-        public void TC_051_PayBillEmptyPayeeName()
+        [Test, Category("Positive")]
+        public void TC_062_PayBillDecimalAmount()
         {
-            billPayPage.FillPaymentDetails("", "12345", "12345", "50");
+            billPayPage.FillFullPaymentDetails("Tien Dien", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "50.75");
             billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Lỗi Validation: Cho phép thanh toán khi thiếu Payee Name.");
+            Assert.IsTrue(billPayPage.IsPaymentSuccessful(), "Lỗi: Không thể thanh toán số tiền thập phân.");
+        }
+
+        [Test, Category("Positive")]
+        public void TC_065_PayBillLargeAmount()
+        {
+            billPayPage.FillFullPaymentDetails("Tien Dien", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "9999");
+            billPayPage.ClickSendPayment();
+            Assert.IsTrue(billPayPage.IsPaymentSuccessful(), "Lỗi: Không thể thanh toán số tiền lớn hợp lệ.");
         }
 
         [Test, Category("Validation")]
-        public void TC_052_PayBillMismatchedAccount()
+        public void TC_066_PayBillEmptyPayeeName()
         {
-            billPayPage.FillPaymentDetails("Tien Nuoc", "12345", "99999", "50");
+            // Bỏ trống tên (tham số đầu tiên)
+            billPayPage.FillFullPaymentDetails("", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "50");
             billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Lỗi Logic: Không kiểm tra đối chiếu số tài khoản nhập lại.");
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Validation: Cho phép thanh toán khi bỏ trống Payee Name.");
         }
 
         [Test, Category("Validation")]
-        public void TC_053_PayBillEmptyAmount()
+        public void TC_072_PayBillEmptyAccount()
         {
-            billPayPage.FillPaymentDetails("Internet", "12345", "12345", "");
+            // Bỏ trống Account (tham số thứ 7)
+            billPayPage.FillFullPaymentDetails("Tien Nuoc", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "", "12345", "50");
             billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Lỗi Validation: Cho phép thanh toán hóa đơn rỗng.");
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Validation: Cho phép thanh toán khi bỏ trống Account Number.");
         }
 
         [Test, Category("Logic")]
-        public void TC_054_PayBillNegativeAmount()
+        public void TC_074_PayBillMismatchedAccount()
         {
-            billPayPage.FillPaymentDetails("Tien Dien", "12345", "12345", "-100");
+            // Nhập lệnh tài khoản (111 và 222)
+            billPayPage.FillFullPaymentDetails("Tien Nuoc", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "111", "222", "50");
             billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Logic nghiêm trọng: Chấp nhận thanh toán số tiền âm.");
-        }
-
-        [Test, Category("Logic")]
-        public void TC_055_PayBillZeroAmount()
-        {
-            billPayPage.FillPaymentDetails("Tien Dien", "12345", "12345", "0");
-            billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Logic: Hệ thống xử lý giao dịch 0 đồng.");
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Logic: Hệ thống không kiểm tra đối chiếu tài khoản (mismatch).");
         }
 
         [Test, Category("Validation")]
-        public void TC_056_PayBillAlphabeticAmount()
+        public void TC_076_PayBillEmptyAmount()
         {
-            billPayPage.FillPaymentDetails("Tien Dien", "12345", "12345", "abc");
+            // Bỏ trống Amount (tham số cuối)
+            billPayPage.FillFullPaymentDetails("Internet", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "");
             billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Lỗi Validation: Trường số tiền không chặn ký tự chữ cái.");
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Validation: Cho phép thanh toán khi bỏ trống số tiền.");
         }
 
         [Test, Category("Validation")]
-        public void TC_057_PayBillSpecialCharsInAccount()
+        public void TC_077_PayBillAlphabeticAmount()
         {
-            billPayPage.FillPaymentDetails("Tien Dien", "@#$%", "@#$%", "50");
+            // Gõ chữ abc vào ô Amount
+            billPayPage.FillFullPaymentDetails("Internet", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "abc");
             billPayPage.ClickSendPayment();
-            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Lỗi Validation: Account Number cho phép ký tự đặc biệt.");
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Validation: Trường số tiền không chặn ký tự chữ cái.");
         }
 
-        [Test, Category("UI")]
-        public void TC_058_VerifyAccountFieldType()
+        [Test, Category("Validation")]
+
+
+        public void TC_078_PayBillNegativeAmount()
         {
-            string accType = driver.FindElement(By.Name("payee.accountNumber")).GetAttribute("type");
-            Assert.AreEqual("text", accType, "Lỗi UI: Trường số tài khoản không hiển thị dạng văn bản thuần.");
+            // Số tiền âm
+            billPayPage.FillFullPaymentDetails("Internet", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "-50");
+            billPayPage.ClickSendPayment();
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Logic: Chấp nhận thanh toán số tiền âm.");
         }
 
-        [Test, Category("Security")]
-        public void TC_059_AccessBillPayWithoutLogin()
+        [Test, Category("Overdraft")]
+        public void TC_083_PayBillExceedingBalance()
         {
-            loginPage.ClickLogout();
-            driver.Navigate().GoToUrl("https://parabank.parasoft.com/parabank/billpay.htm");
-            Assert.IsTrue(driver.Url.Contains("index.htm"), "Lỗi Bảo mật: Không chặn truy cập trái phép vào Bill Pay.");
+            // Vượt hạn mức
+            billPayPage.FillFullPaymentDetails("Tien Dien", "123 Su Van Hanh", "HCM", "HCM", "700000", "0909123456", "12345", "12345", "5000");
+            billPayPage.ClickSendPayment();
+            Assert.IsFalse(billPayPage.IsPaymentSuccessful(), "Bug Logic: Hệ thống không bắt lỗi thanh toán vượt quá số dư.");
         }
     }
 }
